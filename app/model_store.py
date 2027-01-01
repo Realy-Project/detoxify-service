@@ -13,6 +13,7 @@ MODEL_DIR = os.getenv("MODEL_DIR", "/models")
 # Cache the original checkpoint on the volume too, so it is downloaded only once.
 os.environ.setdefault("TORCH_HOME", os.path.join(MODEL_DIR, "torch"))
 
+import memlog  # noqa: E402
 import torch  # noqa: E402
 from torch import nn  # noqa: E402
 
@@ -58,6 +59,7 @@ def prepare() -> str:
     torch.save(detox, tmp)
     os.replace(tmp, path)
     print(f"Saved {path}", flush=True)
+    memlog.log("one-time model build finished")
     return path
 
 

@@ -2,7 +2,9 @@ from fastapi import FastAPI, Form, HTTPException, Depends, Request
 from fastapi.security.api_key import APIKeyHeader
 from typing import List, Dict, Any
 from pydantic import BaseModel
+import memlog
 import model_store
+from scoring import score
 from fastapi.responses import HTMLResponse, JSONResponse
 import re
 import os
@@ -19,8 +21,13 @@ else:
   print("API_TOKEN not specified, authorization DISABLED. Do not expose the service to public")
 
 
+BATCH_SIZE = int(os.getenv("BATCH_SIZE", "16"))
+
+memlog.log("libraries imported")
+
 # Load the quantized model from MODEL_DIR (built once, see model_store.py)
 model = model_store.load()
+memlog.log("model loaded")
 
 class TextInput(BaseModel):
     tags: List[str]
@@ -39,12 +46,12 @@ async def detoxify(request: Request, tags: str = Form(None), api_key: str = Depe
     else:
         input_text = re.split(r'\r\n|[\r\n]', tags) if tags else []
 
-    concatenated_text = " ".join(input_text)
-    all_texts = input_text + [concatenated_text]
-    
-    predictions = model.predict(all_texts)
-
-    labeled_predictions = [{text: {k: v[i] for k, v in predictions.items()}} for i, text in enumerate(all_texts)]
+    memlog.reset_peak()
+    # Only sizes are logged, never the texts themselves.
+    sizes = f"tags={len(input_text)} chars={sum(map(len, input_text))} batch_size={BATCH_SIZE}"
+    memlog.log(f"request start, {sizes}")
+    labeled_predictions = score(model, input_text, BATCH_SIZE)
+    memlog.log(f"request end, {sizes}")
 
     response_data = {
         "predictions": labeled_predictions

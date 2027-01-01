@@ -25,6 +25,20 @@ changes, it is rebuilt automatically on the next start.
 The quantized model uses roughly half the memory of the original, and scores differ slightly
 from the full-precision model.
 
+## Memory
+
+Tags are scored in batches of `BATCH_SIZE` (default 16) and the joined text is scored on its own.
+A smaller batch uses less memory per request.
+
+The log shows lines starting with `[memory]` (Linux only): after the imports, after the model
+loads, and before and after each request. `rss` is what is in RAM, `swap` what was pushed to
+disk, and `peak` the highest RAM use since the last request started (since the start of the
+process on the startup lines).
+
+## Test
+
+    python3 -m unittest discover -s tests
+
 ## Local run
 
     pip install -r requirements.txt
